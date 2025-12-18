@@ -1,16 +1,20 @@
 #include <stdio.h>
 #include <ncurses.h>
-#define height 25
-#define weight 80
+
+#define HEIGHT 25
+#define WIDTH 80
 #define ALIVE '#'
 #define DEAD ' '
 #define PROBABILITY 25
 
 int main(void){
+    //initscr(); // Инициализировать ncurses
+    //refresh(); // обновить экран
     char pole[25][80];
     // create_random_grid(pole);
     // output(pole);
     test_loop(1000,pole);
+    //endwin(); // завершение работы с ncurses
     return 0;
 }
 
@@ -31,7 +35,7 @@ void create_random_grid(char mas[25][80]) {
 void output(char mas[25][80]){
     for (int i=0;i<25;i++){
         for (int j=0;j<85;j++){
-            printf("%c ",mas[i][j]);
+            printw("%c ",mas[i][j]); //в библиотке ncerses
         }
     }
 }
@@ -98,7 +102,7 @@ void test_loop(int steps,char mas[25][80]) {
     create_random_grid(mas);
     
     for (int step = 0; step < steps; step++) {
-        printf("\n=== День %d ===\n", step);
+        printw("\n=== День %d ===\n", step); //в библиотеке ncurses printw
         
         // Выводим поле
         output(mas);
