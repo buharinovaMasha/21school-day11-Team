@@ -4,7 +4,7 @@
 #define weight 80
 #define ALIVE '#'
 #define DEAD '.'
-#define PROBABILITY 10
+#define PROBABILITY 5
 #define HISTORY_SIZE 10
 #define COLS 80
 #define ROWS 25
@@ -182,6 +182,10 @@ void test_loop_basic(int steps) {
     
     create_random_grid(grid);
     
+    // Сохраняем НАЧАЛЬНОЕ состояние в историю
+    copy_grid(history[history_count], grid);
+    history_count++;
+    
     for (int step = 0; step < steps; step++) {
         printf("Шаг %d:\n", step);
         output(grid);
@@ -199,7 +203,28 @@ void test_loop_basic(int steps) {
             break;
         }
         
-        // 2. Проверяем периодичность (сравниваем с историей)
+        // 2. Сохраняем для проверки стабильности (текущее состояние)
+        char prev_grid[ROWS][COLS];
+        copy_grid(prev_grid, grid);
+        
+        // 3. Делаем шаг вперед
+        calculate_next_generation(grid);
+        
+        // 4. Проверяем стабильность (сравниваем новое с предыдущим)
+        bool stable = true;
+        for (int i = 0; i < ROWS && stable; i++) {
+            for (int j = 0; j < COLS && stable; j++) {
+                if (grid[i][j] != prev_grid[i][j]) stable = false;
+            }
+        }
+        
+        if (stable) {
+            printf("Конец: стабильно\n");
+            break;
+        }
+        
+        // 5. Проверяем периодичность (новое состояние сравниваем с историей)
+        //    Важно: проверяем ПОСЛЕ того как сделали шаг!
         bool periodic = false;
         for (int h = 0; h < history_count && !periodic; h++) {
             bool same = true;
@@ -216,32 +241,22 @@ void test_loop_basic(int steps) {
             break;
         }
         
-        // 3. Сохраняем текущее состояние в историю
+        // 6. Сохраняем НОВОЕ состояние в историю
         if (history_count < HISTORY_SIZE) {
             copy_grid(history[history_count], grid);
             history_count++;
-        }
-        
-        // 4. Сохраняем для проверки стабильности
-        char prev_grid[ROWS][COLS];
-        copy_grid(prev_grid, grid);
-        
-        // 5. Следующий шаг
-        calculate_next_generation(grid);
-        
-        // 6. Проверяем стабильность
-        bool stable = true;
-        for (int i = 0; i < ROWS && stable; i++) {
-            for (int j = 0; j < COLS && stable; j++) {
-                if (grid[i][j] != prev_grid[i][j]) stable = false;
+        } else {
+            // Сдвигаем историю если полна
+            for (int h = 0; h < HISTORY_SIZE - 1; h++) {
+                copy_grid(history[h], history[h + 1]);
             }
+            copy_grid(history[HISTORY_SIZE - 1], grid);
         }
         
-        if (stable) {
-            printf("Конец: стабильно\n");
-            break;
-        }
-        
-        sleep(1);
+        usleep(500000);  // 500 мс задержка
+    }
+    
+    if (steps >= 0) {
+        printf("Достигнут лимит %d шагов\n", steps);
     }
 }
