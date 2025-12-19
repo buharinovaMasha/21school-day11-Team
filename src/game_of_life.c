@@ -93,9 +93,9 @@ void output_grid_ncurses(char grid[25][80], int step, int delay_ms) {
     clrtobot();  // Очищаем от текущей позиции до конца экрана
     
     // Выводим заголовок и информацию
-    mvprintw(0, 0, "=== ИГРА 'ЖИЗНЬ' (ncurses) ===");
-    mvprintw(1, 0, "Управление: A - быстрее, Z - медленнее, SPACE - выход");
-    mvprintw(2, 0, "Шаг: %d | Задержка: %d мс", step, delay_ms);
+    mvprintw(0, 0, "===  GAME' 'LIFE' ==="); 
+    mvprintw(1, 0, "Сontrol: A - faster, Z - slower, SPACE - exit");
+    mvprintw(2, 0, "Step: %d | Delay: %d ms", step, delay_ms);
     
     // Выводим верхнюю границу
     mvaddch(4, 0, '+');  // Левый верхний угол
@@ -169,9 +169,9 @@ void test_loop_interactive() {
     
     // Выводим финальное сообщение перед выходом
     //clear();
-    mvprintw(0, 0, "Игра завершена!");
-    mvprintw(1, 0, "Всего шагов: %d", step);
-    mvprintw(2, 0, "Нажмите любую клавишу для выхода...");
+    mvprintw(0, 0, "Game Over!");
+    mvprintw(1, 0, "Total steps: %d", step);
+    mvprintw(2, 0, "Press any button to exit...");
     refresh();
     timeout(-1);  // Блокирующий ввод
     getch();
