@@ -3,14 +3,17 @@
 #define height 25
 #define weight 80
 #define ALIVE '#'
-#define DEAD ' '
-#define PROBABILITY 25
+#define DEAD '.'
+#define PROBABILITY 10
+#define HISTORY_SIZE 10
+#define COLS 80
+#define ROWS 25
 
 int main(void){
     char pole[25][80];
     // create_random_grid(pole);
     // output(pole);
-    test_loop(1000,pole);
+    test_loop_basic(1000);
     return 0;
 }
 
@@ -29,11 +32,24 @@ void create_random_grid(char mas[25][80]) {
 }
 
 void output(char mas[25][80]){
-    for (int i=0;i<25;i++){
-        for (int j=0;j<85;j++){
-            printf("%c ",mas[i][j]);
+// Верхняя граница
+    printf("┌");
+    for (int j = 0; j < 80; j++) printf("─");
+    printf("┐\n");
+    
+    // Поле с боковыми границами
+    for (int i = 0; i < 25; i++) {
+        printf("│");  // Левая граница
+        for (int j = 0; j < 80; j++) {
+            printf("%c", mas[i][j]);
         }
+        printf("│\n");  // Правая граница + перевод строки
     }
+    
+    // Нижняя граница
+    printf("└");
+    for (int j = 0; j < 80; j++) printf("─");
+    printf("┘\n");
 }
 
 
@@ -94,19 +110,138 @@ void calculate_next_generation(char pole[25][80]) {
     }
 }
 
-void test_loop(int steps,char mas[25][80]) {
-    create_random_grid(mas);
+void copy_grid(char dest[25][80], char src[25][80]) {
+    for (int i = 0; i < 25; i++) {
+        for (int j = 0; j < 80; j++) {
+            dest[i][j] = src[i][j];
+        }
+    }
+}
+
+// 5. Сохраняем в историю
+void save_to_history(char grid[25][80], char history[][25][80], int *history_count) {
+    if (*history_count < HISTORY_SIZE) {
+        copy_grid(history[*history_count], grid);
+        (*history_count)++;
+    } else {
+        // Если история полна, сдвигаем старые записи
+        for (int h = 0; h < HISTORY_SIZE - 1; h++) {
+            copy_grid(history[h], history[h + 1]);
+        }
+        copy_grid(history[HISTORY_SIZE - 1], grid);
+    }
+}
+
+bool all_dead(char grid[25][80]) {
+    for (int i = 0; i < 25; i++) {
+        for (int j = 0; j <80; j++) {
+            if (grid[i][j] == ALIVE) {
+                return false;  // Нашли живую клетку
+            }
+        }
+    }
+    return true;  // Все мертвы
+}
+
+bool is_stable(char current[25][80], char previous[25][80]) {
+    for (int i = 0; i < 25; i++) {
+        for (int j = 0; j < 80; j++) {
+            if (current[i][j] != previous[i][j]) {
+                return false;  // Есть изменения
+            }
+        }
+    }
+    return true;  // Абсолютно одинаковы
+}
+
+// 8. Было ли такое состояние раньше?
+bool was_before(char grid[25][80], char history[][25][80], int history_count) {
+    for (int h = 0; h < history_count; h++) {
+        bool same = true;
+        
+        for (int i = 0; i < 25 && same; i++) {
+            for (int j = 0; j < 80 && same; j++) {
+                if (grid[i][j] != history[h][i][j]) {
+                    same = false;
+                }
+            }
+        }
+        
+        if (same) {
+            return true;  // Нашли повторение
+        }
+    }
+    
+    return false;  // Не нашли
+}
+
+void test_loop_basic(int steps) {
+    char grid[ROWS][COLS];
+    char history[HISTORY_SIZE][ROWS][COLS];
+    int history_count = 0;
+    
+    create_random_grid(grid);
     
     for (int step = 0; step < steps; step++) {
-        printf("\n=== День %d ===\n", step);
+        printf("Шаг %d:\n", step);
+        output(grid);
+        printf("\n");
         
-        // Выводим поле
-        output(mas);
+        // 1. Все мертвы?
+        bool alive_found = false;
+        for (int i = 0; i < ROWS && !alive_found; i++) {
+            for (int j = 0; j < COLS && !alive_found; j++) {
+                if (grid[i][j] == ALIVE) alive_found = true;
+            }
+        }
+        if (!alive_found) {
+            printf("Конец: все мертвы\n");
+            break;
+        }
         
-        // Расчет следующего поколения
-        calculate_next_generation(mas);
+        // 2. Проверяем периодичность (сравниваем с историей)
+        bool periodic = false;
+        for (int h = 0; h < history_count && !periodic; h++) {
+            bool same = true;
+            for (int i = 0; i < ROWS && same; i++) {
+                for (int j = 0; j < COLS && same; j++) {
+                    if (grid[i][j] != history[h][i][j]) same = false;
+                }
+            }
+            if (same) periodic = true;
+        }
         
-        // Задержка
-        sleep(1);  // 1 секунда между шагами
+        if (periodic) {
+            printf("Конец: периодично\n");
+            break;
+        }
+        
+        // 3. Сохраняем текущее состояние в историю
+        if (history_count < HISTORY_SIZE) {
+            copy_grid(history[history_count], grid);
+            history_count++;
+        }
+        
+        // 4. Сохраняем для проверки стабильности
+        char prev_grid[ROWS][COLS];
+        copy_grid(prev_grid, grid);
+        
+        // 5. Следующий шаг
+        calculate_next_generation(grid);
+        
+        // 6. Проверяем стабильность
+        bool stable = true;
+        for (int i = 0; i < ROWS && stable; i++) {
+            for (int j = 0; j < COLS && stable; j++) {
+                if (grid[i][j] != prev_grid[i][j]) stable = false;
+            }
+        }
+        
+        if (stable) {
+            printf("Конец: стабильно\n");
+            break;
+        }
+        
+        sleep(1);
     }
 }
