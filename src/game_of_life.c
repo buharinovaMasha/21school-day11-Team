@@ -13,7 +13,7 @@ int main(void){
     char pole[25][80];
     // create_random_grid(pole);
     // output(pole);
-    test_loop_basic(1000);
+    test_loop_basic();
     return 0;
 }
 
@@ -118,208 +118,20 @@ void copy_grid(char dest[25][80], char src[25][80]) {
     }
 }
 
-// 5. Сохраняем в историю
-void save_to_history(char grid[25][80], char history[][25][80], int *history_count) {
-    if (*history_count < HISTORY_SIZE) {
-        copy_grid(history[*history_count], grid);
-        (*history_count)++;
-    } else {
-        // Если история полна, сдвигаем старые записи
-        for (int h = 0; h < HISTORY_SIZE - 1; h++) {
-            copy_grid(history[h], history[h + 1]);
-        }
-        copy_grid(history[HISTORY_SIZE - 1], grid);
-    }
-}
 
-bool all_dead(char grid[25][80]) {
-    for (int i = 0; i < 25; i++) {
-        for (int j = 0; j <80; j++) {
-            if (grid[i][j] == ALIVE) {
-                return false;  // Нашли живую клетку
-            }
-        }
-    }
-    return true;  // Все мертвы
-}
-
-bool is_stable(char current[25][80], char previous[25][80]) {
-    for (int i = 0; i < 25; i++) {
-        for (int j = 0; j < 80; j++) {
-            if (current[i][j] != previous[i][j]) {
-                return false;  // Есть изменения
-            }
-        }
-    }
-    return true;  // Абсолютно одинаковы
-}
-
-// 8. Было ли такое состояние раньше?
-bool was_before(char grid[25][80], char history[][25][80], int history_count) {
-    for (int h = 0; h < history_count; h++) {
-        bool same = true;
-        
-        for (int i = 0; i < 25 && same; i++) {
-            for (int j = 0; j < 80 && same; j++) {
-                if (grid[i][j] != history[h][i][j]) {
-                    same = false;
-                }
-            }
-        }
-        
-        if (same) {
-            return true;  // Нашли повторение
-        }
-    }
-    
-    return false;  // Не нашли
-}
-
-void test_loop_basic(int steps) {
-    char grid[ROWS][COLS];
-    char history[HISTORY_SIZE][ROWS][COLS];
-    int history_count = 0;
-    int delay_ms = 500;  // Начальная задержка 500 мс
-    int paused = 0;      // 0 - игра идет, 1 - пауза
-    int ch;
-    
-    // Инициализация ncurses
-    initscr();
-    cbreak();           // Не ждать Enter для ввода
-    noecho();           // Не отображать введенные символы
-    nodelay(stdscr, TRUE);  // Неблокирующий ввод
-    keypad(stdscr, TRUE);   // Включаем обработку специальных клавиш
-    curs_set(0);        // Скрываем курсор
-    
+void test_loop_basic() {
+    char grid[25][80];
+    int step = 0;
     create_random_grid(grid);
-    
-    // Сохраняем начальное состояние в историю
-    copy_grid(history[history_count], grid);
-    history_count++;
-    
-    // Главный цикл
-    for (int step = 0; step < steps; step++) {
-        // Очищаем экран
-        clear();
+    while (1) {
+        printf("Шаг %d:\n", step);
+        output(grid);
         
-        // Выводим информацию
-        mvprintw(0, 0, "=== ИГРА 'ЖИЗНЬ' (ncurses) ===");
-        mvprintw(1, 0, "Шаг: %d | Задержка: %d мс | Состояние: %s", 
-                step, delay_ms, paused ? "ПАУЗА" : "ИГРА");
-        mvprintw(2, 0, "Управление: A - быстрее, Z - медленнее, SPACE - пауза/продолжить");
-        
-        // Выводим поле
-        for (int i = 0; i < ROWS; i++) {
-            for (int j = 0; j < COLS; j++) {
-                mvaddch(i + 4, j, grid[i][j]);
-            }
-        }
-        
-        // Обновляем экран
-        refresh();
-        
-        // Обработка ввода (неблокирующий)
-        ch = getch();
-        switch(ch) {
-            case 'a':
-            case 'A':
-                if (delay_ms > 50) {
-                    delay_ms -= 50;
-                }
-                break;
-            case 'z':
-            case 'Z':
-                if (delay_ms < 2000) {
-                    delay_ms += 50;
-                }
-                break;
-            case ' ':
-                paused = !paused;
-                break;
-            case 'q':
-            case 'Q':
-                // Выход из игры
-                endwin();
-                printf("Игра завершена пользователем на шаге %d\n", step);
-                return;
-        }
-        
-        // Если игра на паузе - пропускаем расчет
-        if (paused) {
-            step--;  // Не считаем этот шаг
-            usleep(100000);  // Короткая задержка для уменьшения нагрузки на CPU
-            continue;
-        }
-        
-        // 1. Все мертвы?
-        bool alive_found = false;
-        for (int i = 0; i < ROWS && !alive_found; i++) {
-            for (int j = 0; j < COLS && !alive_found; j++) {
-                if (grid[i][j] == ALIVE) alive_found = true;
-            }
-        }
-        if (!alive_found) {
-            endwin();
-            printf("✅ ИГРА ОКОНЧЕНА: ВСЕ КЛЕТКИ МЕРТВЫ (шаг %d)\n", step);
-            return;
-        }
-        
-        // 2. Сохраняем для проверки стабильности
-        char prev_grid[ROWS][COLS];
-        copy_grid(prev_grid, grid);
-        
-        // 3. Делаем шаг вперед
+        // Просто рассчитываем следующее поколение
         calculate_next_generation(grid);
         
-        // 4. Проверяем стабильность
-        bool stable = true;
-        for (int i = 0; i < ROWS && stable; i++) {
-            for (int j = 0; j < COLS && stable; j++) {
-                if (grid[i][j] != prev_grid[i][j]) stable = false;
-            }
-        }
-        if (stable) {
-            endwin();
-            printf("✅ ИГРА ОКОНЧЕНА: СТАБИЛЬНАЯ КОНФИГУРАЦИЯ (шаг %d)\n", step);
-            return;
-        }
-        
-        // 5. Проверяем периодичность
-        bool periodic = false;
-        for (int h = 0; h < history_count && !periodic; h++) {
-            bool same = true;
-            for (int i = 0; i < ROWS && same; i++) {
-                for (int j = 0; j < COLS && same; j++) {
-                    if (grid[i][j] != history[h][i][j]) same = false;
-                }
-            }
-            if (same) periodic = true;
-        }
-        if (periodic) {
-            endwin();
-            printf("✅ ИГРА ОКОНЧЕНА: ПЕРИОДИЧЕСКАЯ КОНФИГУРАЦИЯ (шаг %d)\n", step);
-            return;
-        }
-        
-        // 6. Сохраняем новое состояние в историю
-        if (history_count < HISTORY_SIZE) {
-            copy_grid(history[history_count], grid);
-            history_count++;
-        } else {
-            for (int h = 0; h < HISTORY_SIZE - 1; h++) {
-                copy_grid(history[h], history[h + 1]);
-            }
-            copy_grid(history[HISTORY_SIZE - 1], grid);
-        }
-        
-        // Задержка
-        usleep(delay_ms * 1000);
+        // Пауза между шагами
+        usleep(10000);
+        step++;
     }
-    
-    // Завершение ncurses
-    endwin();
-    
-    if (steps >= 0) {
-        printf("Достигнут лимит %d шагов\n", steps);
-}
 }
