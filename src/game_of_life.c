@@ -4,7 +4,7 @@
 #define weight 80
 #define ALIVE '#'
 #define DEAD '.'
-#define PROBABILITY 5
+#define PROBABILITY 25
 #define HISTORY_SIZE 10
 #define COLS 80
 #define ROWS 25
@@ -179,17 +179,77 @@ void test_loop_basic(int steps) {
     char grid[ROWS][COLS];
     char history[HISTORY_SIZE][ROWS][COLS];
     int history_count = 0;
+    int delay_ms = 500;  // Начальная задержка 500 мс
+    int paused = 0;      // 0 - игра идет, 1 - пауза
+    int ch;
+    
+    // Инициализация ncurses
+    initscr();
+    cbreak();           // Не ждать Enter для ввода
+    noecho();           // Не отображать введенные символы
+    nodelay(stdscr, TRUE);  // Неблокирующий ввод
+    keypad(stdscr, TRUE);   // Включаем обработку специальных клавиш
+    curs_set(0);        // Скрываем курсор
     
     create_random_grid(grid);
     
-    // Сохраняем НАЧАЛЬНОЕ состояние в историю
+    // Сохраняем начальное состояние в историю
     copy_grid(history[history_count], grid);
     history_count++;
     
+    // Главный цикл
     for (int step = 0; step < steps; step++) {
-        printf("Шаг %d:\n", step);
-        output(grid);
-        printf("\n");
+        // Очищаем экран
+        clear();
+        
+        // Выводим информацию
+        mvprintw(0, 0, "=== ИГРА 'ЖИЗНЬ' (ncurses) ===");
+        mvprintw(1, 0, "Шаг: %d | Задержка: %d мс | Состояние: %s", 
+                step, delay_ms, paused ? "ПАУЗА" : "ИГРА");
+        mvprintw(2, 0, "Управление: A - быстрее, Z - медленнее, SPACE - пауза/продолжить");
+        
+        // Выводим поле
+        for (int i = 0; i < ROWS; i++) {
+            for (int j = 0; j < COLS; j++) {
+                mvaddch(i + 4, j, grid[i][j]);
+            }
+        }
+        
+        // Обновляем экран
+        refresh();
+        
+        // Обработка ввода (неблокирующий)
+        ch = getch();
+        switch(ch) {
+            case 'a':
+            case 'A':
+                if (delay_ms > 50) {
+                    delay_ms -= 50;
+                }
+                break;
+            case 'z':
+            case 'Z':
+                if (delay_ms < 2000) {
+                    delay_ms += 50;
+                }
+                break;
+            case ' ':
+                paused = !paused;
+                break;
+            case 'q':
+            case 'Q':
+                // Выход из игры
+                endwin();
+                printf("Игра завершена пользователем на шаге %d\n", step);
+                return;
+        }
+        
+        // Если игра на паузе - пропускаем расчет
+        if (paused) {
+            step--;  // Не считаем этот шаг
+            usleep(100000);  // Короткая задержка для уменьшения нагрузки на CPU
+            continue;
+        }
         
         // 1. Все мертвы?
         bool alive_found = false;
@@ -199,32 +259,32 @@ void test_loop_basic(int steps) {
             }
         }
         if (!alive_found) {
-            printf("Конец: все мертвы\n");
-            break;
+            endwin();
+            printf("✅ ИГРА ОКОНЧЕНА: ВСЕ КЛЕТКИ МЕРТВЫ (шаг %d)\n", step);
+            return;
         }
         
-        // 2. Сохраняем для проверки стабильности (текущее состояние)
+        // 2. Сохраняем для проверки стабильности
         char prev_grid[ROWS][COLS];
         copy_grid(prev_grid, grid);
         
         // 3. Делаем шаг вперед
         calculate_next_generation(grid);
         
-        // 4. Проверяем стабильность (сравниваем новое с предыдущим)
+        // 4. Проверяем стабильность
         bool stable = true;
         for (int i = 0; i < ROWS && stable; i++) {
             for (int j = 0; j < COLS && stable; j++) {
                 if (grid[i][j] != prev_grid[i][j]) stable = false;
             }
         }
-        
         if (stable) {
-            printf("Конец: стабильно\n");
-            break;
+            endwin();
+            printf("✅ ИГРА ОКОНЧЕНА: СТАБИЛЬНАЯ КОНФИГУРАЦИЯ (шаг %d)\n", step);
+            return;
         }
         
-        // 5. Проверяем периодичность (новое состояние сравниваем с историей)
-        //    Важно: проверяем ПОСЛЕ того как сделали шаг!
+        // 5. Проверяем периодичность
         bool periodic = false;
         for (int h = 0; h < history_count && !periodic; h++) {
             bool same = true;
@@ -235,28 +295,31 @@ void test_loop_basic(int steps) {
             }
             if (same) periodic = true;
         }
-        
         if (periodic) {
-            printf("Конец: периодично\n");
-            break;
+            endwin();
+            printf("✅ ИГРА ОКОНЧЕНА: ПЕРИОДИЧЕСКАЯ КОНФИГУРАЦИЯ (шаг %d)\n", step);
+            return;
         }
         
-        // 6. Сохраняем НОВОЕ состояние в историю
+        // 6. Сохраняем новое состояние в историю
         if (history_count < HISTORY_SIZE) {
             copy_grid(history[history_count], grid);
             history_count++;
         } else {
-            // Сдвигаем историю если полна
             for (int h = 0; h < HISTORY_SIZE - 1; h++) {
                 copy_grid(history[h], history[h + 1]);
             }
             copy_grid(history[HISTORY_SIZE - 1], grid);
         }
         
-        usleep(500000);  // 500 мс задержка
+        // Задержка
+        usleep(delay_ms * 1000);
     }
+    
+    // Завершение ncurses
+    endwin();
     
     if (steps >= 0) {
         printf("Достигнут лимит %d шагов\n", steps);
-    }
+}
 }
