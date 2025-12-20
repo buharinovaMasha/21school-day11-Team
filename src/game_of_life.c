@@ -19,13 +19,6 @@ void test_loop_interactive();
 
 int main(void){
     // Инициализируем ncurses в main
-    initscr();
-    cbreak();
-    noecho();
-    nodelay(stdscr, TRUE);
-    keypad(stdscr, TRUE);
-    curs_set(0);
-    
     test_loop_interactive();
     
     endwin();  // Завершаем ncurses
@@ -162,8 +155,57 @@ void test_loop_interactive() {
     int game_active = 1;
     int ch;
     int skip_counter = 0;
+
+    FILE *file;
+    int c;
+    printf("Enter number of state 1-5\n");
+    scanf("%d",&c);
+    if (c==1)
+    file = fopen("1.txt", "r");
+
+    if (c==2)
+    file = fopen("2.txt", "r");
+
+    if (c==3)
+    file = fopen("3.txt", "r");
+
+    if (c==4)
+    file = fopen("4.txt", "r");
+
+    if (c==5)
+    file = fopen("5.txt", "r");
+
     
-    create_random_grid(grid);
+    //FILE *file = fopen("5.txt", "r");
+    if (!file) {
+        perror("Ошибка открытия файла");
+        return;
+    }
+    
+    initscr();
+    cbreak();
+    noecho();
+    nodelay(stdscr, TRUE);
+    keypad(stdscr, TRUE);
+    curs_set(0);
+
+    int row = 0;
+    char buffer[COLS + 2];  // +2 для символов новой строки и нуль-терминатора
+    
+    while (row < ROWS && fgets(buffer, sizeof(buffer), file) != NULL) {
+        // Копируем символы из буфера в матрицу
+        for (int col = 0; col < COLS && buffer[col] != '\n' && buffer[col] != '\0'; col++) {
+            grid[row][col] = buffer[col];
+        }
+        row++;
+    }
+    
+    // Если файл короче, заполняем оставшиеся строки
+    for (; row < ROWS; row++) {
+        for (int col = 0; col < COLS; col++) {
+            grid[row][col] = '.';  // Или другой символ по умолчанию
+        }
+    }
     
     while (game_active) {
         // Выводим текущее состояние через отдельную функцию
