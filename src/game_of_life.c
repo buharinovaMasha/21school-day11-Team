@@ -67,19 +67,6 @@ int main() {
     return 0;
 }
 
-void create_random_grid(char mas[25][80]) {
-    srand(time(NULL));
-    for (int i = 0; i < 25; i++) {
-        for (int j = 0; j < 80; j++) {
-            if (rand() % 100 < PROBABILITY) {
-                mas[i][j] = ALIVE;
-            } else {
-                mas[i][j] = DEAD;
-            }
-        }
-    }
-}
-
 int count_neighbors(char pole[25][80], int row, int col) {
     int count = 0;
 
