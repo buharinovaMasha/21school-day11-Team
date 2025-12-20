@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <ncurses.h>
-#include <unistd.h>
+//#include <unistd.h>
 
 #define ROWS 25
 #define COLS 80
@@ -93,8 +93,8 @@ void output_grid_ncurses(char grid[25][80], int step, int delay_ms) {
     clrtobot();  // Очищаем от текущей позиции до конца экрана
     
     // Выводим заголовок и информацию
-    mvprintw(0, 0, "===  GAME' 'LIFE' ==="); 
-    mvprintw(1, 0, "Сontrol: A - faster, Z - slower, SPACE - exit");
+    mvprintw(0, 0, "===  'GAME LIFE' ==="); 
+    mvprintw(1, 0, "Control: A - faster, Z - slower, SPACE - exit");
     mvprintw(2, 0, "Step: %d | Delay: %d ms", step, delay_ms);
     
     // Выводим верхнюю границу
@@ -124,12 +124,44 @@ void output_grid_ncurses(char grid[25][80], int step, int delay_ms) {
     refresh();
 }
 
+void smart_delay_ms(int milliseconds, int *skip_counter) {
+    static clock_t last_frame_time = 0;
+    clock_t current_time = clock();
+    
+    if (last_frame_time == 0) {
+        last_frame_time = current_time;
+        return;
+    }
+    
+    clock_t target_delta = (clock_t)((double)milliseconds * CLOCKS_PER_SEC / 1000.0);
+    clock_t actual_delta = current_time - last_frame_time;
+    
+    // Если отстаем больше чем на 2 кадра, пропускаем отрисовку
+    if (actual_delta > target_delta * 2 && skip_counter != NULL) {
+        (*skip_counter)++;
+        last_frame_time = current_time;
+        return;  // Пропускаем задержку, чтобы наверстать
+    }
+    
+    // Нормальная задержка
+    if (actual_delta < target_delta) {
+        clock_t wait_time = target_delta - actual_delta;
+        clock_t start_wait = clock();
+        while (clock() - start_wait < wait_time) {
+            // Ожидание
+        }
+    }
+    
+    last_frame_time = clock();
+}
+
 void test_loop_interactive() {
     char grid[25][80];
     int step = 0;
     int delay_ms = 100;  // Начальная задержка 100 мс
     int game_active = 1;
     int ch;
+    int skip_counter = 0;
     
     create_random_grid(grid);
     
@@ -143,36 +175,41 @@ void test_loop_interactive() {
             case 'a':
             case 'A':
                 if (delay_ms > 10) {
-                    delay_ms -= 10;  // Увеличиваем скорость (уменьшаем задержку)
+                    delay_ms -= 10;
                 }
                 break;
                 
             case 'z':
             case 'Z':
                 if (delay_ms < 1000) {
-                    delay_ms += 10;  // Уменьшаем скорость (увеличиваем задержку)
+                    delay_ms += 10;
                 }
                 break;
                 
             case ' ':
-                game_active = 0;  // Выход из игры
+                game_active = 0;
                 break;
         }
         
         // Рассчитываем следующее поколение
         calculate_next_generation(grid);
         
-        // Задержка с текущими настройками
-        usleep(delay_ms * 1000);
+        // Умная задержка с отслеживанием пропущенных кадров
+        smart_delay_ms(delay_ms, &skip_counter);
+        
+        // Отладочная информация о пропущенных кадрах
+        if (skip_counter > 0 && step % 100 == 0) {
+            mvprintw(3, 0, "Skipped frames: %d", skip_counter);
+        }
+        
         step++;
     }
     
-    // Выводим финальное сообщение перед выходом
-    //clear();
+    // Выводим финальную статистику
     mvprintw(0, 0, "Game Over!");
     mvprintw(1, 0, "Total steps: %d", step);
-    mvprintw(2, 0, "Press any button to exit...");
+    mvprintw(3, 0, "Press any button to exit...");
     refresh();
-    timeout(-1);  // Блокирующий ввод
+    timeout(-1);
     getch();
 }
