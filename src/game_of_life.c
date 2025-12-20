@@ -46,16 +46,23 @@ int main() {
         printf("Ошибка открытия файла\n");
         return 1;
     }
-    initscr();// Инициализируем ncurses в main
+    SCREEN *screen = newterm(NULL, stdout, stdin);  // Инициализируем ncurses в main вместо прямого initscr()
+    if (!screen) return 1;
+
+    set_term(screen);
     cbreak();
     noecho();
     nodelay(stdscr, TRUE);
     keypad(stdscr, TRUE);
     curs_set(0);
+
     test_loop_interactive(file, grid);
     fclose(file);
     file = NULL;
-    endwin();  // Завершаем ncurses
+    reset_shell_mode();
+    reset_prog_mode();
+    endwin();
+    delscreen(screen);  // Явное удаление SCREEN структуры
     return 0;
 }
 
@@ -87,7 +94,6 @@ int count_neighbors(char pole[25][80], int row, int col) {
             }
         }
     }
-
     return count;
 }
 
@@ -171,7 +177,7 @@ void smart_delay_ms(int milliseconds, int *skip_counter) {
     // Нормальная задержка
     if (actual_delta < target_delta) {
         clock_t wait_time = target_delta - actual_delta;
-        clock_t start_wait = clock();
+        volatile clock_t start_wait = clock();
         while (clock() - start_wait < wait_time) {
             // Ожидание
         }
@@ -218,7 +224,7 @@ void test_loop_interactive(FILE *file, char grid[25][80]) {
         smart_delay_ms(delay_ms, &skip_counter);  // Умная задержка с отслеживанием пропущенных кадров
         step++;
     }
-    mvprintw(0, 0, "Game Over!");  // Выводим финальную статистику
+    mvprintw(0, 0, "'Game Over!");  // Выводим финальную статистику
     mvprintw(1, 0, "Total steps: %d", step);
     mvprintw(3, 0, "Press any button to exit...");
     refresh();
