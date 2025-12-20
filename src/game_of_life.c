@@ -67,23 +67,28 @@ int main() {
     return 0;
 }
 
-int count_neighbors(char pole[25][80], int row, int col) {
+int count_neighbors(char pole[25][80],int row, int col) {
     int count = 0;
-
+    
     for (int i = -1; i <= 1; i++) {
         for (int j = -1; j <= 1; j++) {
-            if (i == 0 && j == 0) continue;
-
-            int ni = (row + i + 25) % 25;
-            int nj = (col + j + 80) % 80;
-
-            if (pole[ni][nj] == ALIVE) {
-                count++;
+            // Проверяем, не является ли это центральной клеткой
+            int is_center = (i == 0 && j == 0);
+            
+            if (!is_center) {
+                int ni = (row + i + 25) % 25;
+                int nj = (col + j + 80) % 80;
+                
+                if (pole[ni][nj] == ALIVE) {
+                    count++;
+                }
             }
         }
     }
+    
     return count;
 }
+
 
 void calculate_next_generation(char pole[25][80]) {
     char next_pole[25][80];
